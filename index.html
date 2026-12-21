@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>God jul, Veronica</title>
+<meta name="claude:search" content="Et digitalt 3D-julekort med rødt omslag der det står God jul. Når man åpner kortet reiser et pop-up-juletre seg, sammen med en snømann, en stabel gaver, glitter og fallende snø, og innsiden har en julehilsen. Man kan dra for å snu kortet og klikke for å åpne og lukke det. På mobil blir kortet smalt og høyt.">
 <style>
   html,body{margin:0;height:100%;overflow:hidden}
   body{background:radial-gradient(120% 90% at 50% 20%,#1d2f4f 0%,#0f1a2e 70%)}
   #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
   #scene:active{cursor:grabbing}
   .hint{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);margin:0;color:#fbf5e6;opacity:.7;font-family:Georgia,"Times New Roman",serif;font-size:14px;letter-spacing:.05em;z-index:5;pointer-events:none;white-space:nowrap}
+  @media(max-width:420px){.hint{font-size:12px;letter-spacing:0}}
   #toggle{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);font:inherit;font-family:Georgia,"Times New Roman",serif;font-size:16px;letter-spacing:.05em;color:#2a2233;background:#e9c46a;border:0;border-radius:99px;padding:12px 26px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:5}
   #toggle:hover{filter:brightness(1.06)}
   #toggle:focus-visible{outline:2px solid #fff;outline-offset:3px}
@@ -51,6 +53,20 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const cream='#fbf5e6',ink='#2a2233',red='#b03a48';
 
+/* ---------- layout: wide card on large screens, narrow and tall card on portrait phones ---------- */
+const isPortrait=()=>innerWidth/innerHeight<0.8;
+const MOBILE=isPortrait();
+// Each half of the card is PW wide and PD deep. The fold (hinge) runs along the back edge, at z = -HD.
+const PW=MOBILE?3.2:6, PD=MOBILE?4.9:3, HD=PD/2;
+// Textures keep the same shape as the card halves, at about 340 pixels per unit in both layouts.
+const CW=MOBILE?1100:2048, CH=Math.round(CW*PD/PW);
+const M=MOBILE?75:150; // side margin in pixels
+// On the narrow card the figures are a little smaller and stand closer together.
+const TS=MOBILE?1.1:1.35;   // tree scale
+const SS=MOBILE?0.8:1;      // snowman scale
+const GS=MOBILE?0.8:1;      // gift scale
+const SNOW_X=MOBILE?-1.05:-1.5, GIFT_X=MOBILE?1.05:1.6;
+
 /* ---------- renderer, camera, light ---------- */
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -77,8 +93,8 @@ scene.add(warm);
 
 /* ---------- textures ---------- */
 function drawStripes(g,w,y,hh){
-  const sw=w/56;
-  for(let i=0;i<56;i++){g.fillStyle=i%2===0?red:cream;g.fillRect(i*sw,y,sw+1,hh);}
+  const n=MOBILE?30:56,sw=w/n;
+  for(let i=0;i<n;i++){g.fillStyle=i%2===0?red:cream;g.fillRect(i*sw,y,sw+1,hh);}
 }
 function makeTex(w,h,draw){
   const c=document.createElement('canvas');c.width=w;c.height=h;
@@ -98,14 +114,13 @@ function wrapText(g,text,x,y,maxW,lh,dry){
   if(line){if(!dry)g.fillText(line,x,y);y+=lh;}
   return y;
 }
-// Each half of the card is 6 wide and 3 deep, so the textures are 2:1.
-const CW=2048,CH=1024;
-const M=150; // side margin in pixels
+const SW=20; // stripe height in pixels, the same in both layouts
 
+const LETTER_FONT='Georgia, serif';
 // Ground half (top face). All of the letter is here. Its top edge in the texture points to the fold.
 const groundTex=makeTex(CW,CH,(g,w,h)=>{
   g.fillStyle=cream;g.fillRect(0,0,w,h);
-  drawStripes(g,w,0,h*0.02);drawStripes(g,w,h-h*0.02,h*0.02);
+  drawStripes(g,w,0,SW);drawStripes(g,w,h-SW,SW);
   g.textBaseline='top';
   g.textAlign='left';g.fillStyle=ink;
   const paras=[
@@ -116,27 +131,28 @@ const groundTex=makeTex(CW,CH,(g,w,h)=>{
     'Juleklemmer fra Anne-Lise'
   ];
   // The letter starts in front of the tree, gifts and snowman, and the font shrinks until it fits above the bottom stripe.
-  const top=h*0.27,bottom=h*0.95;
-  let fs=40;
+  const top=Math.round(1024*0.27),bottom=MOBILE?h-110:h*0.95;
+  let fs=MOBILE?60:40; // the narrow card has room for larger text over more lines
   const layout=(dry)=>{
     const lh=fs*1.4,gap=fs*0.45;let y=top;
     paras.forEach((p,i)=>{if(i)y+=gap;y=wrapText(g,p,M,y,w-2*M,lh,dry);});
     return y;
   };
-  while(fs>26){g.font=fs+'px Georgia, serif';if(layout(true)<=bottom)break;fs--;}
-  g.font=fs+'px Georgia, serif';
+  while(fs>24){g.font=fs+'px '+LETTER_FONT;if(layout(true)<=bottom)break;fs--;}
+  g.font=fs+'px '+LETTER_FONT;
   layout(false);
   g.textAlign='right';g.fillStyle=red;g.font='48px Georgia, serif';
-  g.fillText('❄ ❄ ❄',w-M,h-h*0.09);
+  g.fillText('❄ ❄ ❄',w-M,h-92);
 });
 
-// Inside of the cover, which becomes the standing wall. Its top edge points up. It is left blank.
+// Inside of the cover, which becomes the standing wall. Its top edge points up.
 const wallTex=makeTex(CW,CH,(g,w,h)=>{
   g.fillStyle=cream;g.fillRect(0,0,w,h);
-  drawStripes(g,w,0,h*0.02);drawStripes(g,w,h-h*0.02,h*0.02);
-  // The heading sits on the wall, above the gifts.
-  g.textAlign='center';g.textBaseline='top';g.fillStyle=red;g.font='160px Georgia, serif';
-  g.fillText('God jul',w*0.766,h*0.37);
+  drawStripes(g,w,0,SW);drawStripes(g,w,h-SW,SW);
+  g.textAlign='center';g.textBaseline='top';g.fillStyle=red;g.font='160px '+LETTER_FONT;
+  // Wide card: the heading sits above the gifts. Narrow card: it sits at the top, above the tree.
+  if(MOBILE)g.fillText('God jul',w/2,h*0.1);
+  else g.fillText('God jul',w*0.766,h*0.37);
 });
 
 // Outside of the cover, which lies on top of the card.
@@ -144,16 +160,13 @@ const coverTex=makeTex(CW,CH,(g,w,h)=>{
   const grd=g.createLinearGradient(0,0,w*0.3,h);
   grd.addColorStop(0,'#c94a5a');grd.addColorStop(.55,red);grd.addColorStop(1,'#8c2a38');
   g.fillStyle=grd;g.fillRect(0,0,w,h);
-  drawStripes(g,w,0,h*0.02);drawStripes(g,w,h-h*0.02,h*0.02);
+  drawStripes(g,w,0,SW);drawStripes(g,w,h-SW,SW);
   g.textAlign='center';g.textBaseline='middle';
-  g.fillStyle='#e9c46a';g.font='84px Georgia, serif';g.fillText('❄ ✦ ❄',w/2,h*0.25);
-  g.fillStyle=cream;g.font='150px Georgia, serif';g.fillText('Til Veronica',w/2,h*0.52);
-  g.globalAlpha=0.9;g.font='italic 64px Georgia, serif';g.fillText('Trykk for å åpne',w/2,h*0.74);g.globalAlpha=1;
+  g.fillStyle='#e9c46a';g.font='84px Georgia, serif';g.fillText('❄ ✦ ❄',w/2,h*(MOBILE?0.3:0.25));
+  g.fillStyle=cream;g.font=(MOBILE?'130px ':'150px ')+LETTER_FONT;g.fillText('Til Veronica',w/2,h*0.52);
+  g.globalAlpha=0.9;g.font='italic 64px '+LETTER_FONT;g.fillText('Trykk for å åpne',w/2,h*(MOBILE?0.7:0.74));g.globalAlpha=1;
 });
-
 /* ---------- the card ---------- */
-// Each half is 6 wide and 3 deep. The fold (hinge) runs along the back edge, at z = -1.5.
-const PW=6,PD=3;
 const pageGeo=new THREE.PlaneGeometry(PW,PD);
 
 // Bottom half: lies flat on the ground.
@@ -165,17 +178,17 @@ scene.add(ground);
 
 // Top half: hinged at the back edge. It lies on top when closed and rises to a vertical wall when open.
 const hinge=new THREE.Group();
-hinge.position.set(0,0,-1.5);
+hinge.position.set(0,0,-HD);
 scene.add(hinge);
 
 const coverTop=new THREE.Mesh(pageGeo,new THREE.MeshStandardMaterial({map:coverTex,roughness:.55,metalness:.05}));
 coverTop.rotation.x=-Math.PI/2;
-coverTop.position.set(0,0.012,1.5);
+coverTop.position.set(0,0.012,HD);
 coverTop.castShadow=true;coverTop.receiveShadow=true;
 
 const wall=new THREE.Mesh(pageGeo,new THREE.MeshStandardMaterial({map:wallTex,roughness:.9}));
 wall.rotation.x=Math.PI/2;
-wall.position.set(0,-0.012,1.5);
+wall.position.set(0,-0.012,HD);
 wall.receiveShadow=true;
 hinge.add(coverTop,wall);
 
@@ -186,21 +199,22 @@ const redBall=new THREE.MeshStandardMaterial({color:0xb03a48,roughness:.25,metal
 const goldBall=new THREE.MeshStandardMaterial({color:0xe9c46a,roughness:.2,metalness:.9});
 const goldMat=new THREE.MeshStandardMaterial({color:0xe9c46a,roughness:.25,metalness:.9,emissive:0x4a3205,emissiveIntensity:.35});
 
-// Only the part of the tree in front of the wall (z >= -1.5) is drawn, so it can be seen from the inside only.
-const clipPlane=new THREE.Plane(new THREE.Vector3(0,0,1),1.5);
+// Only the part of the scene in front of the wall (z >= -HD) is drawn, so it can be seen from the inside only.
+const clipPlane=new THREE.Plane(new THREE.Vector3(0,0,1),HD);
 renderer.localClippingEnabled=true;
 [paper,bark,redBall,goldBall,goldMat].forEach(m=>{m.clippingPlanes=[clipPlane];});
 
 // The pivot sits at the foot of the wall, where the top half meets the ground. The tree lies toward
 // the viewer when it is folded out and springs upright as the wall rises.
+const treeLieY=0.55*TS; // the widest tier's radius, so the lying tree rests on the card
 const treePivot=new THREE.Group();
-treePivot.position.set(0,0.74,-1.35);
+treePivot.position.set(0,treeLieY,-HD+0.15);
 treePivot.rotation.x=Math.PI/2;
 treePivot.visible=false;
 scene.add(treePivot);
 const tree=new THREE.Group();
-tree.scale.setScalar(1.35);
-tree.position.y=0.625*1.35;
+tree.scale.setScalar(TS);
+tree.position.y=0.625*TS;
 treePivot.add(tree);
 
 function addPart(geo,mat,x,y,z){
@@ -254,7 +268,7 @@ function pulse(sys,t,k){
   }
   sys.p.geometry.attributes.color.needsUpdate=true;
 }
-const groundSky=makeSparkles(90,[-2.8,0.02,-1.3],[2.8,0.04,1.3],0.04);
+const groundSky=makeSparkles(90,[-PW/2+0.2,0.02,-HD+0.2],[PW/2-0.2,0.04,HD-0.2],0.04);
 scene.add(groundSky.p);
 const starSparkles=makeSparkles(24,[-0.4,1.1,-0.05],[0.4,1.85,0.1],0.05);
 tree.add(starSparkles.p);
@@ -264,7 +278,7 @@ starSparkles.p.material.clippingPlanes=[clipPlane];
 const snowN=220;
 const snowPos=new Float32Array(snowN*3),snowV=new Float32Array(snowN);
 for(let i=0;i<snowN;i++){
-  snowPos[i*3]=rnd(-9,9);snowPos[i*3+1]=rnd(-6,6);snowPos[i*3+2]=rnd(-2.5,1.5);
+  snowPos[i*3]=rnd(-9,9);snowPos[i*3+1]=rnd(-6,8);snowPos[i*3+2]=rnd(-2.5,1.5);
   snowV[i]=rnd(.25,.6);
 }
 const snowGeo=new THREE.BufferGeometry();
@@ -272,15 +286,13 @@ snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));
 scene.add(new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:0.06,transparent:true,opacity:0.85,depthWrite:false})));
 
 /* ---------- stack of four gifts beside the tree ---------- */
-// The first gift is on the ground. The others drop onto it one after another and land slightly tilted.
-// Heights decrease from the bottom up. The stack stays below half the height of the tree (about 1.15 units).
+// The first gift is on the ground. The others drop onto it one after another.
 const giftSpecs=[
-  {w:0.9, h:0.32,d:0.8, wrap:0x2f6b4f,ribbon:0xe9c46a,spin:0.0, tilt:0.0 ,ox:0.00, oz:0.00},
-  {w:0.7, h:0.25,d:0.62,wrap:0xc94a5a,ribbon:0xfbf5e6,spin:0.9, tilt:0.10,ox:0.06, oz:-0.05},
-  {w:0.52,h:0.20,d:0.46,wrap:0x3d5a80,ribbon:0xb03a48,spin:-0.7,tilt:-0.14,ox:-0.04,oz:0.05},
-  {w:0.36,h:0.15,d:0.32,wrap:0xe9c46a,ribbon:0x2f6b4f,spin:1.2, tilt:0.2, ox:0.05, oz:0.03},
+  {w:0.9, h:0.32,d:0.8, wrap:0x2f6b4f,ribbon:0xe9c46a,spin:0.0, ox:0.00},
+  {w:0.7, h:0.25,d:0.62,wrap:0xc94a5a,ribbon:0xfbf5e6,spin:0.9, ox:0.06},
+  {w:0.52,h:0.20,d:0.46,wrap:0x3d5a80,ribbon:0xb03a48,spin:-0.7,ox:-0.04},
+  {w:0.36,h:0.15,d:0.32,wrap:0xe9c46a,ribbon:0x2f6b4f,spin:1.2, ox:0.05},
 ];
-const giftBase={x:1.6,z:-0.2};
 const giftGroups=[];
 let stackY=0;
 let giftP=0; // 0..1, how far the gifts have dropped
@@ -301,18 +313,19 @@ giftSpecs.forEach((s,i)=>{
   grp.traverse(o=>{
     if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.material.clippingPlanes=[clipPlane];}
   });
-  // Each gift sits flush against the back wall (z = -1.5), so its back face is 0.03 in front of the wall.
-  grp.userData={targetY:stackY,spin:s.spin,tilt:s.tilt,x:giftBase.x+s.ox,z:-1.5+s.d/2+0.03};
+  grp.scale.setScalar(GS);
+  // Each gift sits flush against the back wall, with its back face 0.03 in front of the wall.
+  grp.userData={targetY:stackY,spin:s.spin,x:GIFT_X+s.ox*GS,z:-HD+s.d*GS/2+0.03};
   // The next gift rests exactly on the top of this one, so there is no gap between them.
-  stackY+=s.h;
+  stackY+=s.h*GS;
   scene.add(grp);
   giftGroups.push(grp);
 });
 
 /* ---------- snowman to the left of the tree ---------- */
 const snowman=new THREE.Group();
-// The bottom ball has radius 0.4, so z = -1.07 puts it 0.03 in front of the back wall (z = -1.5).
-snowman.position.set(-1.5,0,-1.07);
+// The bottom ball has radius 0.4 (before scaling), so this puts it 0.03 in front of the back wall.
+snowman.position.set(SNOW_X,0,-HD+0.4*SS+0.03);
 snowman.visible=false;
 scene.add(snowman);
 const snowMat=new THREE.MeshStandardMaterial({color:0xf4f8ff,roughness:.8});
@@ -339,8 +352,10 @@ snowPart(new THREE.ConeGeometry(0.04,0.18,12),carrotMat,0,1.52,0.31,Math.PI/2,0)
 snowPart(new THREE.SphereGeometry(0.025,10,8),coalMat,-0.08,1.58,0.2);  // eyes
 snowPart(new THREE.SphereGeometry(0.025,10,8),coalMat,0.08,1.58,0.2);
 [1.15,1.05,0.95].forEach(y=>snowPart(new THREE.SphereGeometry(0.03,10,8),coalMat,0,y,0.3)); // buttons
-snowPart(new THREE.CylinderGeometry(0.018,0.018,0.5,8),twigMat,-0.55,1.1,0,0,Math.PI/2); // arms
-snowPart(new THREE.CylinderGeometry(0.018,0.018,0.5,8),twigMat,0.55,1.1,0,0,Math.PI/2);
+// Shorter arms on the narrow card, so they stay clear of the tree.
+const armL=MOBILE?0.38:0.5,armX=MOBILE?0.45:0.55;
+snowPart(new THREE.CylinderGeometry(0.018,0.018,armL,8),twigMat,-armX,1.1,0,0,Math.PI/2); // arms
+snowPart(new THREE.CylinderGeometry(0.018,0.018,armL,8),twigMat,armX,1.1,0,0,Math.PI/2);
 
 /* ---------- open/close ---------- */
 let open=false,coverP=0,treeP=0;
@@ -350,7 +365,6 @@ function setOpen(v){
   btn.setAttribute('aria-expanded',String(open));
 }
 btn.addEventListener('click',()=>setOpen(!open));
-
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
 let dragging=false,downX=0,downY=0,lastX=0,lastY=0;
 canvas.addEventListener('pointerdown',e=>{
@@ -382,14 +396,14 @@ addEventListener('keydown',e=>{
   if(e.key==='ArrowDown'){elev-=0.1;updateCamera();}
 });
 
-/* ---------- layout ---------- */
-const look=new THREE.Vector3(0,1.4,-0.1);
+/* ---------- camera ---------- */
+// The point the camera looks at: a little higher on the tall card, so the wall and the letter both fit.
+const look=MOBILE?new THREE.Vector3(0,1.9,0.2):new THREE.Vector3(0,1.4,-0.1);
 const viewDir=new THREE.Vector3(0,0.75,0.66).normalize();
 const tanHalf=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
 
-// The camera orbits the card around the vertical axis. Dragging or the arrow keys change the yaw.
+// The camera orbits the card. Dragging or the arrow keys change yaw (around) and elev (up and down).
 let camDist=8,yaw=0,elev=Math.asin(viewDir.y);
-// yaw turns the camera around the card, elev raises or lowers it.
 function updateCamera(){
   elev=THREE.MathUtils.clamp(elev,0.1,1.45);
   const dir=new THREE.Vector3(Math.sin(yaw)*Math.cos(elev),Math.sin(elev),Math.cos(yaw)*Math.cos(elev));
@@ -397,13 +411,15 @@ function updateCamera(){
   camera.lookAt(look);
 }
 function resize(){
+  // Turning a phone between portrait and landscape switches between the two card shapes.
+  if(isPortrait()!==MOBILE){location.reload();return;}
   const w=innerWidth,h=innerHeight,aspect=w/h;
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.setSize(w,h,false);
   camera.aspect=aspect;
-  // Keep the card (6 units wide) and the standing wall and tree (about 5.5 units tall) in view on any screen.
-  const d=Math.max(5.8/(2*tanHalf),7.6/(2*tanHalf*aspect));
-  camDist=d;
+  // Keep the whole card, the standing wall and the figures in view on any screen.
+  const needH=MOBILE?8.4:5.8, needW=MOBILE?3.9:7.6;
+  camDist=Math.max(needH/(2*tanHalf),needW/(2*tanHalf*aspect));
   updateCamera();
   camera.updateProjectionMatrix();
 }
@@ -434,7 +450,7 @@ function frame(){
   const tb=easeOutBack(treeP);
   treePivot.visible=treeP>0.001;
   treePivot.rotation.x=THREE.MathUtils.lerp(Math.PI/2,0,tb);
-  treePivot.position.y=THREE.MathUtils.lerp(0.74,0,tb);
+  treePivot.position.y=THREE.MathUtils.lerp(treeLieY,0,tb);
   treePivot.scale.setScalar(Math.max(0.01,tb));
 
   // 1b. Gifts: the first one grows out of the ground once the cover is up; the others drop onto the stack.
@@ -445,7 +461,7 @@ function frame(){
     const ud=grp.userData;
     if(i===0){
       grp.visible=gShow>0;
-      grp.scale.setScalar(Math.max(0.001,gShow));
+      grp.scale.setScalar(Math.max(0.001,gShow)*GS);
       grp.position.set(ud.x,0,ud.z);
       return;
     }
@@ -459,7 +475,7 @@ function frame(){
 
   // 1c. The snowman grows out of the ground together with the first gift.
   snowman.visible=gShow>0;
-  snowman.scale.setScalar(Math.max(0.001,gShow));
+  snowman.scale.setScalar(Math.max(0.001,gShow)*SS);
 
   // 2. Glitter on the ground fades in as the card opens.
   groundSky.p.material.opacity=Math.min(1,coverP*1.5)*0.9;
@@ -471,13 +487,14 @@ function frame(){
   for(let i=0;i<snowN;i++){
     pos.array[i*3+1]-=snowV[i]*dt*(reduce?0.3:1)*0.6;
     pos.array[i*3]+=Math.sin(t*0.7+i)*0.0008;
-    if(pos.array[i*3+1]<-6){pos.array[i*3+1]=6;pos.array[i*3]=rnd(-9,9);}
+    if(pos.array[i*3+1]<-6){pos.array[i*3+1]=8;pos.array[i*3]=rnd(-9,9);}
   }
   pos.needsUpdate=true;
 
   renderer.render(scene,camera);
   requestAnimationFrame(frame);
 }
+
 // Password gate. The password is written in plain text, so anyone who reads the page source can find it.
 const PASSWORD='Dr3amTeam';
 const gate=document.getElementById('gate');
