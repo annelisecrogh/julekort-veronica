@@ -6,17 +6,15 @@
 <meta name="robots" content="noindex, nofollow">
 <title>God jul, Veronica</title>
 <meta name="claude:search" content="Et digitalt 3D-julekort med rødt omslag der det står God jul. Når man åpner kortet reiser et pop-up-juletre seg, sammen med en snømann, en stabel gaver, glitter og fallende snø, og innsiden har en julehilsen. Man kan dra for å snu kortet og klikke for å åpne og lukke det. På mobil blir kortet smalt og høyt.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Carlito&display=swap">
 <style>
   html,body{margin:0;height:100%;overflow:hidden}
   body{background:radial-gradient(120% 90% at 50% 20%,#1d2f4f 0%,#0f1a2e 70%)}
   #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
   #scene:active{cursor:grabbing}
-  .hint{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);margin:0;color:#fbf5e6;opacity:.7;font-family:Georgia,"Times New Roman",serif;font-size:14px;letter-spacing:.05em;z-index:5;pointer-events:none;white-space:nowrap}
+  .hint{position:fixed;left:50%;top:0;transform:translateX(-50%);margin:0;color:#fbf5e6;opacity:.7;font-family:Calibri,Carlito,sans-serif;font-size:15px;letter-spacing:.05em;z-index:5;pointer-events:none;white-space:nowrap}
   @media(max-width:420px){.hint{font-size:12px;letter-spacing:0}}
-  #toggle{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);font:inherit;font-family:Georgia,"Times New Roman",serif;font-size:16px;letter-spacing:.05em;color:#2a2233;background:#e9c46a;border:0;border-radius:99px;padding:12px 26px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:5}
-  #toggle:hover{filter:brightness(1.06)}
-  #toggle:focus-visible{outline:2px solid #fff;outline-offset:3px}
-  #gate{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 50% 20%,#1d2f4f 0%,#0f1a2e 70%);font-family:Georgia,"Times New Roman",serif;color:#fbf5e6}
+  #gate{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 50% 20%,#1d2f4f 0%,#0f1a2e 70%);font-family:Calibri,Carlito,sans-serif;color:#fbf5e6}
   .gate-box{text-align:center;padding:24px;max-width:360px}
   #gate h1{font-size:28px;font-weight:normal;margin:0 0 8px}
   #gate p{opacity:.8;margin:8px 0}
@@ -27,8 +25,7 @@
 </head>
 <body>
 <canvas id="scene" role="img" aria-label="Julekort til Veronica med et juletre som springer opp når kortet åpnes"></canvas>
-<p class="hint">Dra for å snu kortet · klikk for å åpne</p>
-<button id="toggle" type="button" aria-expanded="false">Åpne kortet</button>
+<p class="hint" id="hint">Dra for å snu kortet · klikk for å åpne og lukke</p>
 
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title">
   <div class="gate-box">
@@ -48,7 +45,7 @@
 import * as THREE from 'three';
 
 const canvas=document.getElementById('scene');
-const btn=document.getElementById('toggle');
+const hint=document.getElementById('hint');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const cream='#fbf5e6',ink='#2a2233',red='#b03a48';
@@ -116,7 +113,9 @@ function wrapText(g,text,x,y,maxW,lh,dry){
 }
 const SW=20; // stripe height in pixels, the same in both layouts
 
-const LETTER_FONT='Georgia, serif';
+// The text uses Calibri, with Carlito (a free look-alike) for viewers who don't have Calibri.
+const LETTER_FONT='Calibri, Carlito, sans-serif';
+try{await document.fonts.load('40px Carlito');}catch(e){}
 // Ground half (top face). All of the letter is here. Its top edge in the texture points to the fold.
 const groundTex=makeTex(CW,CH,(g,w,h)=>{
   g.fillStyle=cream;g.fillRect(0,0,w,h);
@@ -164,8 +163,29 @@ const coverTex=makeTex(CW,CH,(g,w,h)=>{
   g.textAlign='center';g.textBaseline='middle';
   g.fillStyle='#e9c46a';g.font='84px Georgia, serif';g.fillText('❄ ✦ ❄',w/2,h*(MOBILE?0.3:0.25));
   g.fillStyle=cream;g.font=(MOBILE?'130px ':'150px ')+LETTER_FONT;g.fillText('Til Veronica',w/2,h*0.52);
-  g.globalAlpha=0.9;g.font='italic 64px '+LETTER_FONT;g.fillText('Trykk for å åpne',w/2,h*(MOBILE?0.7:0.74));g.globalAlpha=1;
 });
+// A pulsing circle sits below "God jul" on the cover. The plain cover is kept as a base image,
+// and the circle is drawn on top of it each frame while the cover can be seen.
+const coverCanvas=coverTex.image;
+const coverBase=document.createElement('canvas');
+coverBase.width=CW;coverBase.height=CH;
+coverBase.getContext('2d').drawImage(coverCanvas,0,0);
+const coverCtx=coverCanvas.getContext('2d');
+function drawTap(t){
+  // Halfway between the bottom of "God jul" and the bottom stripe.
+  const g=coverCtx,cx=CW/2,cy=(CH*0.52+75+CH-SW)/2;
+  g.drawImage(coverBase,0,0);
+  const p=(t*0.8)%1;
+  g.strokeStyle='#fbf5e6';g.lineWidth=8;
+  g.globalAlpha=(1-p)*0.9;
+  g.beginPath();g.arc(cx,cy,30+p*70,0,Math.PI*2);g.stroke();
+  g.globalAlpha=0.55+0.35*Math.sin(t*5);
+  g.fillStyle='#e9c46a';
+  g.beginPath();g.arc(cx,cy,26,0,Math.PI*2);g.fill();
+  g.globalAlpha=1;
+  coverTex.needsUpdate=true;
+}
+
 /* ---------- the card ---------- */
 const pageGeo=new THREE.PlaneGeometry(PW,PD);
 
@@ -361,10 +381,15 @@ snowPart(new THREE.CylinderGeometry(0.018,0.018,armL,8),twigMat,armX,1.1,0,0,Mat
 let open=false,coverP=0,treeP=0;
 function setOpen(v){
   open=v;
-  btn.textContent=open?'Lukk kortet':'Åpne kortet';
-  btn.setAttribute('aria-expanded',String(open));
 }
-btn.addEventListener('click',()=>setOpen(!open));
+// Keeps the hint just below the lowest point of the card on screen.
+const corners=[[-1,1],[1,1],[-1,-1],[1,-1]].map(([x,z])=>new THREE.Vector3(x*PW/2,0,z*HD));
+const tmpV=new THREE.Vector3();
+function placeHint(){
+  let maxY=0;
+  for(const c of corners){tmpV.copy(c).project(camera);maxY=Math.max(maxY,(1-tmpV.y)/2*innerHeight);}
+  hint.style.top=Math.min(maxY+14,innerHeight-30)+'px';
+}
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
 let dragging=false,downX=0,downY=0,lastX=0,lastY=0;
 canvas.addEventListener('pointerdown',e=>{
@@ -394,6 +419,7 @@ addEventListener('keydown',e=>{
   if(e.key==='ArrowRight'){yaw-=0.2;updateCamera();}
   if(e.key==='ArrowUp'){elev+=0.1;updateCamera();}
   if(e.key==='ArrowDown'){elev-=0.1;updateCamera();}
+  if((e.key==='Enter'||e.key===' ')&&gate.style.display==='none'){e.preventDefault();setOpen(!open);}
 });
 
 /* ---------- camera ---------- */
@@ -491,6 +517,8 @@ function frame(){
   }
   pos.needsUpdate=true;
 
+  if(coverP<0.5)drawTap(reduce?0.3:t);
+  placeHint();
   renderer.render(scene,camera);
   requestAnimationFrame(frame);
 }
